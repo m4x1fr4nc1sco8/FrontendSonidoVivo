@@ -6,10 +6,12 @@ import CartModal from './components/CartModal';
 import { AdminPanel } from './components/AdminPanel';
 import {
   fetchProductos,
+  fetchCategorias,
   fetchBoletas,
   fetchBoletasUsuario,
   apiSumarStock,
   apiCrearProducto,
+  apiEditarProducto,
   apiEliminarProducto,
   apiCambiarEstadoBoleta,
   apiEliminarBoleta,
@@ -20,6 +22,7 @@ import './index.css';
 
 export function App() {
   const [productos, setProductos] = useState([]);
+  const [categorias, setCategorias] = useState([]);
   const [pedidos, setPedidos] = useState([]);
   const [carrito, setCarrito] = useState([]);
 
@@ -59,6 +62,7 @@ export function App() {
 
   useEffect(() => {
     cargarProductos();
+    fetchCategorias().then(setCategorias).catch(console.error);
   }, []);
 
   useEffect(() => {
@@ -143,6 +147,15 @@ export function App() {
   const handleAddProduct = async (nuevo) => {
     try {
       await apiCrearProducto(nuevo);
+      await cargarProductos();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleEditProduct = async (id, productoActualizado) => {
+    try {
+      await apiEditarProducto(id, productoActualizado);
       await cargarProductos();
     } catch (err) {
       alert(err.message);
@@ -256,11 +269,13 @@ export function App() {
       {currentUser?.role === 'Administrador' && (
         <AdminPanel
           productos={productos}
+          categorias={categorias}
           pedidos={pedidos}
           onUpdateStock={handleUpdateStock}
           onChangeOrderStatus={handleChangeOrderStatus}
           onDeleteOrder={handleDeleteOrder}
           onAddProduct={handleAddProduct}
+          onEditProduct={handleEditProduct}
           onDeleteProduct={handleDeleteProduct}
         />
       )}
@@ -294,7 +309,7 @@ export function App() {
                           <ul className="list-unstyled small mb-0">
                             {comp.items?.map((item, idx) => (
                               <li key={idx}>
-                                • {item.nombre} <strong>(x{item.cantidad})</strong>
+                                - {item.nombre} <strong>(x{item.cantidad})</strong>
                               </li>
                             ))}
                           </ul>
@@ -303,13 +318,14 @@ export function App() {
                         <td className="fw-bold">${Number(comp.total).toLocaleString('es-CL')}</td>
                         <td>
                           <span
-                            className={`badge ${
-                              comp.estado === 'DESPACHADO'
-                                ? 'bg-success'
-                                : comp.estado === 'CANCELADO'
-                                ? 'bg-danger'
-                                : 'bg-warning text-dark'
-                            }`}
+                            className={`badge ${String(comp.estado).toUpperCase() === 'ENTREGADO'
+                                ? 'bg-primary'
+                                : String(comp.estado).toUpperCase() === 'DESPACHADO'
+                                  ? 'bg-success'
+                                  : String(comp.estado).toUpperCase() === 'CANCELADO'
+                                    ? 'bg-danger'
+                                    : 'bg-warning text-dark'
+                              }`}
                           >
                             {comp.estado}
                           </span>

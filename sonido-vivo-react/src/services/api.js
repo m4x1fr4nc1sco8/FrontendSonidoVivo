@@ -79,10 +79,26 @@ export const apiCrearProducto = async (producto) => {
       categoria: { id: Number(producto.categoriaId || 1) },
       precio: Number(producto.precio),
       stock: Number(producto.stock),
-      imagenUrl: producto.img || producto.imagenUrl
+      imagenUrl: producto.img || producto.imagenUrl || ''
     })
   });
   if (!res.ok) throw new Error('No autorizado o error al crear producto');
+  return await res.json();
+};
+
+export const apiEditarProducto = async (id, producto) => {
+  const res = await fetch(`${API_URL}/productos/${id}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({
+      nombre: producto.nombre,
+      categoria: { id: Number(producto.categoriaId || 1) },
+      precio: Number(producto.precio),
+      stock: Number(producto.stock),
+      imagenUrl: producto.img || producto.imagenUrl || ''
+    })
+  });
+  if (!res.ok) throw new Error('Error al actualizar el producto en el servidor');
   return await res.json();
 };
 
@@ -130,12 +146,37 @@ export const fetchBoletas = async () => {
 };
 
 export const fetchBoletasUsuario = async (usuarioId) => {
-  const res = await fetch(`${API_URL}/boletas/usuario/${usuarioId}`, {
+  const userStored = getStoredUser();
+
+  try {
+    const res = await fetch(`${API_URL}/boletas/usuario/${usuarioId}`, {
+      headers: getAuthHeaders()
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        return mapearBoletas(data);
+      }
+    }
+  } catch (e) {
+    console.warn('Fallback a filtrado local de boletas del cliente:', e);
+  }
+
+  // Fallback: trae las boletas y filtra las que pertenecen al cliente conectado
+  const resAll = await fetch(`${API_URL}/boletas`, {
     headers: getAuthHeaders()
   });
-  if (!res.ok) return [];
-  const data = await res.json();
-  return mapearBoletas(data);
+  if (!resAll.ok) return [];
+  const allData = await resAll.json();
+
+  const filtradas = allData.filter((b) => {
+    if (!b.usuario) return false;
+    if (usuarioId && Number(b.usuario.id) === Number(usuarioId)) return true;
+    if (userStored?.email && b.usuario.email === userStored.email) return true;
+    return false;
+  });
+
+  return mapearBoletas(filtradas);
 };
 
 export const apiCrearBoleta = async ({ usuarioId, direccion, carrito }) => {
